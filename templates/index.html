@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Proctoring - Hệ thống giám sát thi cử trực tuyến thông minh</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- CSS Custom Stylesheet -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="dark-mode">
+    <div class="glass-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-shield-halved logo-icon"></i>
+                <div class="logo-text">
+                    <h1>AI PROCTOR</h1>
+                    <span>Real-time Exam Monitoring System</span>
+                </div>
+            </div>
+            <div class="header-widgets">
+                <div class="widget-item">
+                    <span class="widget-label">Phòng thi:</span>
+                    <span class="widget-val">K18-CNTT-01</span>
+                </div>
+                <div class="widget-item">
+                    <span class="widget-label">Môn thi:</span>
+                    <span class="widget-val font-semibold">Công nghệ mới (CNM)</span>
+                </div>
+                <div class="widget-item timer-container">
+                    <i class="fa-regular fa-clock icon-pulse"></i>
+                    <span id="session-timer">00:00</span>
+                </div>
+                <div id="system-status-badge" class="status-badge normal-status">
+                    <span class="badge-dot"></span>
+                    <span class="badge-text">NORMAL</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN DASHBOARD CONTENT -->
+        <div class="dashboard-grid">
+            
+            <!-- LEFT PANEL: CAM HUD & EXAM SIMULATOR -->
+            <section class="left-panel">
+                <!-- CAMERA CONTAINER -->
+                <div class="panel-card camera-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-video"></i> Luồng Camera Giám Sát (Webcam)</h2>
+                        <div class="fps-badge">FPS: <span id="fps-val">0</span></div>
+                    </div>
+                    <div class="camera-stream-wrapper">
+                        <!-- Feed Video trực tiếp từ Flask -->
+                        <img id="video-stream" src="/video_feed" alt="Video stream từ webcam" class="video-feed">
+                        <div class="hud-overlay-text" id="hud-face-status">Face Mesh Active</div>
+                        
+                        <!-- Overlay nếu camera mất kết nối hoặc đang tải -->
+                        <div id="camera-loading" class="camera-placeholder hidden">
+                            <i class="fa-solid fa-circle-notch fa-spin"></i>
+                            <p>Đang kết nối camera giám sát...</p>
+                        </div>
+
+                        <!-- Overlay cảnh báo gian lận nguy hiểm -->
+                        <div id="fraud-warning-overlay" class="fraud-warning-overlay hidden">
+                            <div class="warning-pulse-bg"></div>
+                            <div class="warning-content">
+                                <i class="fa-solid fa-triangle-exclamation warning-icon"></i>
+                                <span class="warning-title">BẠN ĐANG GIAN LẬN!</span>
+                                <span class="warning-subtitle">Hành vi bất thường đang bị ghi hình làm bằng chứng</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- CONTROL BAR -->
+                    <div class="camera-controls">
+                        <div class="toggle-group">
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-mediapipe" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span class="toggle-label"><i class="fa-solid fa-face-grin-wide"></i> MediaPipe Mesh</span>
+                        </div>
+                        <div class="toggle-group">
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-yolo" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span class="toggle-label"><i class="fa-solid fa-cube"></i> YOLOv8 Object</span>
+                        </div>
+                        <button id="btn-reset" class="btn btn-secondary">
+                            <i class="fa-solid fa-rotate-right"></i> Reset Điểm số
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SIMULATED EXAM CONTAINER -->
+                <div class="panel-card exam-card">
+                    <div class="card-header">
+                        <h2><i class="fa-regular fa-file-lines"></i> Đề Thi Trắc Nghiệm Giả Lập (Interactive Demo)</h2>
+                        <span class="question-tracker">Câu <span id="current-q-num">1</span>/<span id="total-q-num">4</span></span>
+                    </div>
+                    <div class="exam-content">
+                        <div class="question-container">
+                            <h3 id="question-text">Câu hỏi đang được tải...</h3>
+                            <div class="options-list" id="options-container">
+                                <!-- Option list được thêm động từ JavaScript -->
+                            </div>
+                        </div>
+                        <div class="exam-nav">
+                            <button id="btn-prev-q" class="btn btn-nav" disabled><i class="fa-solid fa-chevron-left"></i> Câu trước</button>
+                            <button id="btn-next-q" class="btn btn-nav">Câu tiếp <i class="fa-solid fa-chevron-right"></i></button>
+                            <button id="btn-submit-exam" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Nộp bài thi</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: FRAUD ENGINE, DIAGNOSTICS & EVIDENCE -->
+            <section class="right-panel">
+                <!-- FRAUD SCORE CIRCULAR GAUGE -->
+                <div class="panel-card gauge-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-gauge-high"></i> AI Fraud Index (Chỉ số vi phạm)</h2>
+                    </div>
+                    <div class="gauge-content">
+                        <div class="score-circle-wrapper">
+                            <svg class="progress-ring" width="180" height="180">
+                                <!-- Thanh vòng tròn nền xám mờ -->
+                                <circle class="progress-ring-bg" stroke="rgba(255,255,255,0.05)" stroke-width="12" fill="transparent" r="76" cx="90" cy="90"/>
+                                <!-- Thanh vòng tròn tiến trình đổi màu phát sáng -->
+                                <circle id="score-ring-bar" class="progress-ring-bar" stroke="#00e676" stroke-width="12" stroke-dasharray="477.5" stroke-dashoffset="477.5" stroke-linecap="round" fill="transparent" r="76" cx="90" cy="90"/>
+                            </svg>
+                            <div class="score-display">
+                                <span id="fraud-score-val" class="score-number">0</span>
+                                <span class="score-max">/100</span>
+                            </div>
+                        </div>
+                        <div class="score-status-text">
+                            Trạng thái: <strong id="fraud-status-label" class="status-green">NORMAL (AN TOÀN)</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DETAILED DIAGNOSTICS -->
+                <div class="panel-card diagnostics-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-chart-simple"></i> Dữ Liệu Phân Tích Chi Tiết</h2>
+                    </div>
+                    <div class="diagnostics-list">
+                        <div class="diag-item">
+                            <span class="diag-label">Trạng thái mặt:</span>
+                            <span id="diag-face" class="diag-value safe"><i class="fa-solid fa-circle-check"></i> Phát hiện</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Góc quay đầu:</span>
+                            <div class="diag-pose-data">
+                                <span>Yaw: <strong id="val-yaw">0°</strong></span>
+                                <span>Pitch: <strong id="val-pitch">0°</strong></span>
+                                <span>Roll: <strong id="val-roll">0°</strong></span>
+                            </div>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Tư thế đầu:</span>
+                            <span id="diag-pose-label" class="diag-value">Normal</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Hướng mắt ngang:</span>
+                            <span id="diag-gaze" class="diag-value">Center</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Hướng mắt dọc:</span>
+                            <span id="diag-gaze-vertical" class="diag-value">Center</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Số người trong khung:</span>
+                            <span id="diag-person-count" class="diag-value">0</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Phát hiện điện thoại:</span>
+                            <span id="diag-phone" class="diag-value safe">Không phát hiện</span>
+                        </div>
+                        <div class="diag-item">
+                            <span class="diag-label">Khoảng cách mắt (Tư thế):</span>
+                            <span id="diag-eye-dist" class="diag-value safe">Normal (0px)</span>
+                        </div>
+
+                        <div class="diag-item">
+                            <span class="diag-label">Phát hiện sách/tài liệu:</span>
+                            <span id="diag-book" class="diag-value safe">Không phát hiện</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REAL-TIME TIMELINE ALERTS FEED -->
+                <div class="panel-card alerts-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-bell"></i> Sự Kiện Cảnh Báo Real-time</h2>
+                    </div>
+                    <div class="alerts-feed-wrapper" id="alerts-feed">
+                        <!-- Alert items sẽ được chèn động từ JS -->
+                        <div class="alert-empty-state">
+                            <i class="fa-solid fa-shield-heart icon-pulse"></i>
+                            <p>Không có hành vi bất thường nào bị phát hiện.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+        </div>
+
+        <!-- EVIDENCE SNAPSHOTS GALLERY (BOTTOM BAR) -->
+        <section class="snapshot-gallery-section panel-card">
+            <div class="card-header">
+                <h2><i class="fa-regular fa-images"></i> Thư Viện Bằng Chứng Ảnh Chụp (Evidence Snapshots)</h2>
+                <span class="snapshot-counter">Đã chụp: <strong id="snapshot-count">0</strong></span>
+            </div>
+            <div class="snapshot-scroll-container" id="snapshots-container">
+                <!-- Snapshots chèn động -->
+                <div class="snapshot-empty-state">
+                    <p>Hình ảnh bằng chứng vi phạm sẽ tự động lưu và hiển thị tại đây khi điểm vi phạm tăng cao.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL HIỂN THỊ ẢNH SNAPSHOT PHÓNG TO -->
+    <div id="snapshot-modal" class="modal hidden">
+        <span class="modal-close" id="modal-close-btn">&times;</span>
+        <div class="modal-content-wrapper">
+            <img class="modal-img" id="modal-image-src" src="" alt="Snapshot phóng to">
+            <div class="modal-caption" id="modal-caption-text">Bằng chứng vi phạm</div>
+        </div>
+    </div>
+
+    <!-- Âm thanh cảnh báo (Beep) chất lượng cao -->
+    <audio id="warning-beep" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-500.wav" preload="auto"></audio>
+    <audio id="danger-alarm" src="https://assets.mixkit.co/active_storage/sfx/995/995-500.wav" preload="auto"></audio>
+
+    <!-- JS Scripts -->
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

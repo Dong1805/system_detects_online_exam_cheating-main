@@ -1,0 +1,92 @@
+========================================================================
+             HƯỚNG DẪN CHẠY ĐỒ ÁN & THUYẾT TRÌNH DEMO AI PROCTOR
+========================================================================
+
+Hệ thống AI thời gian thực phát hiện gian lận trong thi cử trực tuyến.
+Sử dụng: OpenCV + MediaPipe Face Mesh + YOLOv8 + Flask Backend + Web Dashboard.
+
+------------------------------------------------------------------------
+I. CÁC BƯỚC KHỞI CHẠY HỆ THỐNG
+------------------------------------------------------------------------
+
+Bước 1: Mở Terminal/PowerShell tại thư mục gốc của đồ án:
+   -> Đường dẫn: D:\PH\CNM\CK
+
+Bước 2: Kích hoạt môi trường ảo (Virtual Environment):
+   - Trên Windows (PowerShell):
+     .\venv\Scripts\Activate.ps1
+     
+   - Trên Windows (Command Prompt - cmd):
+     .\venv\Scripts\activate.bat
+
+Bước 3: Chạy ứng dụng Flask Server:
+   python app.py
+
+Bước 4: Mở trình duyệt Web (Chrome, Edge, Firefox) và truy cập địa chỉ:
+   http://localhost:5000
+
+------------------------------------------------------------------------
+II. KỊCH BẢN DEMO ĐỂ ĐẠT ĐIỂM TỐI ĐA (10 HÀNH VI VI PHẠM AI CHI TIẾT)
+------------------------------------------------------------------------
+
+1. CELL_PHONE (Phát hiện điện thoại)
+   - Cách trigger: Đưa điện thoại lên trước webcam.
+   - Cơ chế: YOLOv8 detect `cell phone` Conf >= 30%. Nếu Conf >= 60% thì CẢNH BÁO TỨC THÌ (0 giây), Conf < 60% delay 0.8 giây.
+   - Điểm phạt: +70đ (Gian lận cực kỳ nghiêm trọng).
+
+2. MULTIPLE_PEOPLE (Phát hiện nhiều người)
+   - Cách trigger: Có người thứ hai đi vào khung hình camera.
+   - Cơ chế: YOLOv8 detect `person` > 1 trong thời gian duy trì liên tục 1.5 giây.
+   - Điểm phạt: +60đ.
+
+3. NO_FACE (Không thấy mặt)
+   - Cách trigger: Dùng tay che toàn bộ camera hoặc di chuyển ra ngoài góc chụp camera.
+   - Cơ chế: MediaPipe mất hoàn toàn Face Mesh trong thời gian 3.0 giây.
+   - Điểm phạt: +30đ.
+
+4. LOOKING_AWAY (Quay đầu / Liếc mắt)
+   - Cách trigger: Quay đầu sang trái/phải quá góc 32° hoặc liếc mắt hẳn sang hai bên mà không quay đầu.
+   - Cơ chế: MediaPipe Face Mesh tính Yaw >= 32° hoặc Gaze Ratio vượt ngưỡng 0.38 - 0.62 trong 2.0 giây.
+   - Điểm phạt: +30đ.
+
+5. HEAD_DOWN_LONG (Cúi đầu / Nhìn xuống dưới quá lâu)
+   - Cách trigger: Thí sinh cúi đầu sâu xuống bàn hoặc giữ đầu thẳng nhưng liếc mắt xuống bàn phím/tài liệu ôn tập quá lâu.
+   - Cơ chế nâng cao (Dual-Threshold & Gaze-Centric):
+      * Cúi đầu sâu tuyệt đối (Pitch chuẩn hóa > 11.0°): Bỏ qua kiểm tra mắt (chống nhiễu mí mắt cụp đeo kính), phạt trực tiếp sau đúng 6.0 giây.
+      * Cúi đầu nhẹ (8.0° < Pitch <= 11.0°): Mắt không ngước lên màn hình làm bài (gaze_v != "Looking Up"), phạt sau đúng 6.0 giây.
+      * Đầu thẳng liếc mắt xuống: Nhận diện nhạy qua hướng mắt dọc (Gaze V == "Looking Down"), phạt sau đúng 6.0 giây.
+   - Điểm phạt: +40đ.
+
+6. FREQUENT_LOOKING_AWAY (Quay đầu/Liếc mắt nhiều lần)
+   - Cách trigger: Quay đầu ra ngoài rồi quay lại, lặp đi lặp lại nhiều lần liên tục.
+   - Cơ chế: Đếm số lần trigger `LOOKING_AWAY` đạt >= 5 lần trong vòng 60 giây (không trễ).
+   - Điểm phạt: +40đ.
+
+7. FACE_TOO_FAR (Mặt quá xa camera)
+   - Cách trigger: Di chuyển lùi hẳn ra xa webcam.
+   - Cơ chế: MediaPipe Face Mesh tính khoảng cách giữa hai mắt < 38px trong 2.0 giây.
+   - Điểm phạt: +25đ.
+8. OBJECT_NEAR_FACE (Vật thể nghi ngờ gần mặt)
+    - Cách trigger: Đưa điện thoại hoặc quyển sách lại sát vùng mặt.
+    - Cơ chế: Khoảng cách Euclid giữa tâm khuôn mặt và bounding box của phone/book < 180px trong 1.0 giây.
+    - Điểm phạt: +50đ.
+
+9. BOOK_DETECTED (Phát hiện sách / tài liệu)
+    - Cách trigger: Đưa quyển sách hoặc tập tài liệu lên trước webcam.
+    - Cơ chế: YOLOv8 detect `book` với Conf >= 35% duy trì trong 1.5 giây.
+    - Điểm phạt: +50đ.
+
+10. SCREEN_ABSENCE (Rời khỏi màn hình nhiều lần)
+    - Cách trigger: Cố tình di chuyển ra ngoài góc chụp camera hoặc che toàn bộ camera nhiều lần liên tiếp để trốn tránh giám sát (gây ra NO_FACE liên tiếp).
+    - Cơ chế: Hệ thống tích lũy số lần xảy ra trạng thái `NO_FACE` đạt >= 3 lần trong toàn bộ phiên thi.
+    - Điểm phạt: +50đ.
+
+------------------------------------------------------------------------
+III. CÁC TÍNH NĂNG ĐẮT GIÁ NHẤT ĐỂ GIỚI THIỆU VỚI GIÁM KHẢO
+------------------------------------------------------------------------
+1. Grace Period Khởi động (8 giây): Giúp thí sinh ổn định vị trí ban đầu mà không lo bị đánh dấu phạt ngay lập tức khi vừa mở trang hoặc bấm nút Reset.
+2. Smooth Score Decay: Khi thí sinh vi phạm, điểm gian lận tăng ngay lập tức lên ngưỡng phạt. Khi quay lại làm bài nghiêm túc, điểm số sẽ hạ từ từ theo thời gian thực để tạo cảm giác chuyển động mượt mà.
+3. Instant Millisecond Snapshot System: Khi phát hiện vi phạm, hệ thống chụp ảnh frame hiện tại lập tức và lưu với tên chứa timestamp mili-giây dạng `[violation]_[timestamp_mili].jpg`, đảm bảo ảnh được lưu ngay tức khắc và không bao giờ bị ghi đè.
+4. Voice / Alarm Audio Alert: Browser tự động phát cảnh báo "bíp bíp" nhẹ khi nghi ngờ (30-60đ) và hú còi cảnh báo đỏ dồn dập kèm overlay "⚠️ BẠN ĐANG GIAN LẬN!" khi điểm vượt 60đ.
+
+========================================================================
